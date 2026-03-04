@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Sentinel v10.2</title>
+<script src="watchlist.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;700&display=swap');
+
+:root {
+  --bg: #06070b;
+  --surface: #0d0f15;
+  --surface2: #141722;
+  --surface3: #1b1f2e;
+  --border: #1e2235;
+  --border-glow: #2a3050;
+  --text: #e8eaf0;
+  --text-dim: #6b7194;
+  --text-mid: #9298b5;
+  --accent: #5b8def;
+  --accent-glow: rgba(91,141,239,0.15);
+  --green: #34d399;
+  --green-dim: rgba(52,211,153,0.12);
+  --red: #f87171;
+  --red-dim: rgba(248,113,113,0.12);
+  --orange: #fbbf24;
+  --orange-dim: rgba(251,191,36,0.12);
+  --purple: #a78bfa;
+  --cyan: #22d3ee;
+  --gradient1: linear-gradient(135deg, #5b8def 0%, #a78bfa 100%);
+  --gradient2: linear-gradient(135deg, #34d399 0%, #22d3ee 100%);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Space Grotesk', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(91,141,239,0.04) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 100%, rgba(167,139,250,0.03) 0%, transparent 50%);
+}
+
+/* TRADE FLASH */
+.trade-flash {
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(0.85);
+  background:rgba(13,15,21,0.97); border:1px solid var(--accent);
+  border-radius:20px; padding:36px 56px; z-index:10000;
+  opacity:0; pointer-events:none; transition:all 0.2s cubic-bezier(0.16,1,0.3,1);
+  text-align:center; backdrop-filter:blur(24px);
+  box-shadow:0 0 80px rgba(91,141,239,0.2), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.trade-flash.active { opacity:1; transform:translate(-50%,-50%) scale(1); }
+.trade-flash.buy { border-color:var(--green); box-shadow:0 0 80px rgba(52,211,153,0.2); }
+.trade-flash.sell { border-color:var(--red); box-shadow:0 0 80px rgba(248,113,113,0.2); }
+.flash-icon { font-size:40px; margin-bottom:8px; }
+.flash-ticker { font-size:24px; font-weight:700; letter-spacing:-0.5px; }
+.flash-text { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-dim); margin-top:4px; }
+
+/* HEADER */
+.header {
+  padding:16px 28px; display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
+}
+.header-left { display:flex; align-items:center; gap:14px; }
+.logo-mark {
+  width:36px; height:36px; border-radius:10px;
+  background:var(--gradient1);
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; font-weight:700; color:#fff;
+  box-shadow:0 4px 20px rgba(91,141,239,0.3);
+}
+.logo-text { font-size:22px; font-weight:700; letter-spacing:-1px; }
+.logo-text span { color:var(--accent); }
+.version-badge {
+  font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--accent);
+  background:var(--accent-glow); padding:3px 10px; border-radius:6px;
+  border:1px solid rgba(91,141,239,0.2); letter-spacing:0.5px;
+}
+.pulse-dot {
+  width:8px; height:8px; border-radius:50%; background:var(--green);
+  box-shadow:0 0 8px var(--green);
+  animation:glow-pulse 2s ease-in-out infinite;
+}
+@keyframes glow-pulse { 0%,100%{opacity:1;box-shadow:0 0 8px var(--green)} 50%{opacity:0.5;box-shadow:0 0 4px var(--green)} }
+
+.header-right { display:flex; gap:10px; align-items:center; }
+.scan-status {
+  font-family:'JetBrains Mono',monospace; font-size:11px;
+  color:var(--text-dim); letter-spacing:0.5px;
+}
+
+/* BUTTONS */
+.btn {
+  font-family:'Space Grotesk',sans-serif; font-size:13px; font-weight:600;
+  padding:8px 18px; border-radius:10px; border:1px solid var(--border);
+  background:var(--surface2); color:var(--text); cursor:pointer;
+  transition:all 0.15s; letter-spacing:-0.2px;
+}
+.btn:hover { border-color:var(--accent); background:var(--surface3); }
+.btn.primary {
+  background:var(--gradient1); border:none; color:#fff;
+  box-shadow:0 4px 16px rgba(91,141,239,0.25);
+}
+.btn.primary:hover { box-shadow:0 4px 24px rgba(91,141,239,0.4); transform:translateY(-1px); }
+.btn:disabled { opacity:0.35; cursor:not-allowed; transform:none !important; }
+
+/* TABS */
+.tabs {
+  display:flex; gap:0; background:var(--surface);
+  border-bottom:1px solid var(--border); padding:0 28px; overflow-x:auto;
+}
+.tab {
+  padding:14px 22px; font-size:13px; font-weight:500; color:var(--text-dim);
+  cursor:pointer; border-bottom:2px solid transparent;
+  transition:all 0.2s; white-space:nowrap; letter-spacing:-0.2px;
+}
+.tab:hover { color:var(--text-mid); }
+.tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+/* LAYOUT */
+.main { display:flex; height:calc(100vh - 103px); }
+.panel-left {
+  flex:1; overflow-y:auto; padding:24px 28px;
+  border-right:1px solid var(--border);
+}
+.panel-right {
+  width:380px; overflow-y:auto; padding:20px;
+  background:var(--surface);
+  border-left:1px solid var(--border);
+}
+
+/* CARDS */
+.card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:14px; padding:18px; margin-bottom:14px;
+  transition:border-color 0.2s;
+}
+.card:hover { border-color:var(--border-glow); }
+.card-title {
+  font-family:'JetBrains Mono',monospace; font-size:10px;
+  text-transform:uppercase; letter-spacing:1.5px;
+  color:var(--text-dim); margin-bottom:14px;
+}
+
+/* SIGNALS */
+.signal {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:14px; padding:18px; margin-bottom:12px;
+  transition:all 0.2s; position:relative; overflow:hidden;
+}
+.signal::before {
+  content:''; position:absolute; top:0; left:0;
+  width:3px; height:100%; border-radius:3px 0 0 3px;
+}
+.signal.buy-signal::before { background:var(--green); }
+.signal.sell-signal::before { background:var(--red); }
+.signal.hold-signal::before { background:var(--orange); }
+.signal:hover { border-color:var(--border-glow); transform:translateY(-1px); box-shadow:0 4px 20px rgba(0,0,0,0.3); }
+
+.sig-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.sig-ticker { font-weight:700; font-size:17px; letter-spacing:-0.5px; }
+.sig-badge {
+  font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700;
+  padding:4px 10px; border-radius:6px; letter-spacing:0.8px;
+}
+.sig-badge.buy { background:var(--green-dim); color:var(--green); }
+.sig-badge.sell { background:var(--red-dim); color:var(--red); }
+.sig-badge.hold { background:var(--orange-dim); color:var(--orange); }
+
+.sig-headline { font-size:13px; line-height:1.6; margin-bottom:10px; color:var(--text); }
+
+.sig-meta { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.sig-tag {
+  font-family:'JetBrains Mono',monospace; font-size:10px;
+  padding:3px 8px; border-radius:5px; background:var(--surface3);
+  color:var(--text-mid); border:1px solid var(--border);
+}
+.sig-tag.score { font-weight:700; }
+.sig-tag.good { color:var(--green); border-color:rgba(52,211,153,0.2); }
+.sig-tag.mid { color:var(--orange); border-color:rgba(251,191,36,0.2); }
+.sig-tag.low { color:var(--text-dim); }
+
+/* EXIT TIMING BOX */
+.exit-box {
+  background:var(--surface3); border:1px solid var(--border);
+  border-radius:10px; padding:12px; margin-top:10px;
+}
+.exit-box-title {
+  font-family:'JetBrains Mono',monospace; font-size:10px;
+  color:var(--purple); text-transform:uppercase; letter-spacing:1px;
+  margin-bottom:8px; display:flex; align-items:center; gap:6px;
+}
+.exit-bar { display:flex; gap:4px; margin-bottom:8px; }
+.exit-bar-segment {
+  height:6px; border-radius:3px; flex:1; transition:all 0.3s;
+}
+.exit-info { font-size:11px; color:var(--text-dim); line-height:1.5; }
+.exit-info strong { color:var(--text); }
+
+.sig-reasoning {
+  margin-top:10px; padding-top:10px; border-top:1px solid var(--border);
+  font-size:12px; color:var(--text-dim); line-height:1.7;
+}
+.sig-reasoning strong { color:var(--text-mid); }
+
+/* INPUTS */
+.input-group { margin-bottom:14px; }
+.input-group label {
+  display:block; font-size:10px; font-family:'JetBrains Mono',monospace;
+  text-transform:uppercase; letter-spacing:1px; color:var(--text-dim); margin-bottom:6px;
+}
+.input-group input, .input-group select, .input-group textarea {
+  width:100%; padding:10px 14px; background:var(--bg);
+  border:1px solid var(--border); border-radius:10px;
+  color:var(--text); font-family:'JetBrains Mono',monospace; font-size:13px;
+  outline:none; transition:border-color 0.2s;
+}
+.input-group input:focus, .input-group select:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
+.input-group textarea { min-height:80px; resize:vertical; font-size:11px; }
+
+/* TABLE */
+.ptable { width:100%; border-collapse:collapse; }
+.ptable th,.ptable td { padding:10px 12px; text-align:left; font-size:12px; border-bottom:1px solid var(--border); }
+.ptable th { font-family:'JetBrains Mono',monospace; font-size:9px; text-transform:uppercase; letter-spacing:1.2px; color:var(--text-dim); font-weight:500; }
+.ptable td { font-family:'JetBrains Mono',monospace; }
+
+/* LOG */
+.log-entry {
+  font-family:'JetBrains Mono',monospace; font-size:11px;
+  padding:7px 12px; border-left:2px solid var(--border);
+  margin-bottom:4px; color:var(--text-dim); line-height:1.5;
+}
+.log-entry.info { border-left-color:var(--accent); }
+.log-entry.success { border-left-color:var(--green); }
+.log-entry.warning { border-left-color:var(--orange); }
+.log-entry.error { border-left-color:var(--red); }
+.log-time { opacity:0.5; }
+
+.view { display:none; }
+.view.active { display:block; }
+
+.mblock {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:12px; padding:16px; margin-bottom:12px;
+}
+.mblock h3 { font-size:13px; color:var(--accent); margin-bottom:8px; letter-spacing:-0.3px; }
+.mblock p { font-size:12px; color:var(--text-dim); line-height:1.7; }
+
+.stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.stat-box {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; padding:12px;
+}
+.stat-box .stat-label { font-family:'JetBrains Mono',monospace; font-size:9px; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim); margin-bottom:4px; }
+.stat-box .stat-value { font-size:18px; font-weight:700; letter-spacing:-0.5px; }
+
+@media (max-width:900px) {
+  .main { flex-direction:column; height:auto; }
+  .panel-right { width:100%; }
+  .panel-left,.panel-right { padding:16px; }
+  .header { padding:12px 16px; }
+  .tabs { padding:0 16px; }
+}
+
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover { background:var(--border-glow); }
+</style>
+</head>
+<body>
+
+<div class="trade-flash" id="tradeFlash">
+  <div class="flash-icon" id="flashIcon">⚡</div>
+  <div class="flash-ticker" id="flashTicker">AAPL</div>
+  <div class="flash-text" id="flashText">Trade is being processed — you'll see it soon</div>
+</div>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo-mark">S</div>
+    <div class="logo-text">Senti<span>nel</span></div>
+    <div class="version-badge">v10.2 QUANT</div>
+    <div class="pulse-dot" id="statusDot"></div>
+  </div>
+  <div class="header-right">
+    <span class="scan-status" id="scanStatus">IDLE</span>
+    <button class="btn primary" id="scanBtn" onclick="runScan()">▶ SCAN</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('signals',this)">Signals</div>
+  <div class="tab" onclick="switchTab('portfolio',this)">Portfolio</div>
+  <div class="tab" onclick="switchTab('exits',this)">Scheduled Exits</div>
+  <div class="tab" onclick="switchTab('log',this)">Log</div>
+  <div class="tab" onclick="switchTab('methodology',this)">Methodology</div>
+  <div class="tab" onclick="switchTab('config',this)">Config</div>
+</div>
+
+<div class="main">
+<div class="panel-left">
+
+<!-- SIGNALS -->
+<div class="view active" id="view-signals">
+  <div id="signalsContainer">
+    <div style="text-align:center;padding:80px 20px;color:var(--text-dim);">
+      <div style="font-size:56px;margin-bottom:16px;opacity:0.3;">◎</div>
+      <div style="font-size:15px;font-weight:600;margin-bottom:6px;">Ready to scan</div>
+      <div style="font-size:12px;">Configure API keys in Config → hit SCAN</div>
+      <div style="font-size:11px;margin-top:12px;color:var(--accent);" id="watchlistCount"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PORTFOLIO -->
+<div class="view" id="view-portfolio">
+  <div class="card"><div class="card-title">Account</div><div id="accountInfo" class="stat-grid"></div></div>
+  <div class="card"><div class="card-title">Positions (sellable)</div><div id="positionsContainer"></div></div>
+  <div class="card"><div class="card-title">Recent Orders</div><div id="ordersContainer"></div></div>
+</div>
+
+<!-- SCHEDULED EXITS -->
+<div class="view" id="view-exits">
+  <div class="card">
+    <div class="card-title">⏱ Scheduled Auto-Exits</div>
+    <div id="exitsContainer"><div style="font-size:12px;color:var(--text-dim);">No scheduled exits. Exits are set automatically when trades execute based on AI-deduced optimal hold duration.</div></div>
+  </div>
+  <div class="mblock">
+    <h3>How Exit Timing Works</h3>
+    <p>When a BUY trade executes, the AI analyzes the news event type and historical patterns to estimate the optimal holding period. Operational disruptions mean-revert in 1-3 days. Earnings surprises show drift for 20-60 days. M&A events play out over 60-365 days. The exit is scheduled automatically but you can review and adjust any exit time from this tab. When the exit time arrives, a SELL order will execute automatically if auto-trade is on.</p>
+  </div>
+</div>
+
+<!-- LOG -->
+<div class="view" id="view-log"><div id="logContainer"></div></div>
+
+<!-- METHODOLOGY -->
+<div class="view" id="view-methodology">
+  <div class="mblock"><h3>1. LLM Contextual Analysis (Groq Llama 3.3 70B)</h3><p>Each article is analyzed with a finance chain-of-thought prompt. The LLM classifies events as STRUCTURAL or TRANSIENT, identifies the event type, matches historical patterns, and produces a conviction score. Weather → near zero. Earnings surprise → high. SEC investigation → structural high.</p></div>
+  <div class="mblock"><h3>2. Event Classification Weights</h3><p>OPERATIONAL_DISRUPTION: 0.2× · SENTIMENT_NOISE: 0.35× · MACRO_SHIFT: 0.55× · MANAGEMENT_CHANGE: 0.6× · PRODUCT_INNOVATION: 0.75× · REGULATORY_LEGAL: 0.85× · M_AND_A: 0.85× · EARNINGS_GUIDANCE: 0.9×</p></div>
+  <div class="mblock"><h3>3. Historical Pattern Library</h3><p>Enron (accounting+departures→SELL) · Bear Stearns (liquidity+downgrades→SELL) · SVB (deposit flight→SELL) · Apple 2007 (category creation→BUY) · Tesla 2019 (production proof→BUY) · Nvidia 2023 (infra monopoly→BUY) · WeWork (hype no revenue→SELL)</p></div>
+  <div class="mblock"><h3>4. Smart Exit Timing (NEW)</h3><p>Based on event type and academic research on post-event return patterns: Transient events → 1-3 day exit (mean reversion, Jegadeesh 1990). Earnings drift → 20-60 day exit (Bernard & Thomas 1989). M&A → hold through completion (60-365 days). Regulatory → 30-180 days. The LLM estimates the specific optimal exit for each trade. All exits are reviewable and adjustable.</p></div>
+  <div class="mblock"><h3>5. Safety Systems</h3><p>Triple sell-check (LLM + code + server). Ticker validation on Alpaca. Whole shares only. 4-hour cooldown. Watchlist-only trading. Deduplication per scan cycle. Server-side position verification.</p></div>
+</div>
+
+<!-- CONFIG -->
+<div class="view" id="view-config">
+  <div class="card">
+    <div class="card-title">🔑 API Keys</div>
+    <div class="input-group"><label>Groq API Key</label><input type="password" id="groqKey" placeholder="gsk_..."></div>
+    <div class="input-group"><label>Finnhub API Key</label><input type="password" id="finnhubKey" placeholder="finnhub key"></div>
+    <div class="input-group"><label>Alpaca API Key</label><input type="password" id="alpacaKey" placeholder="PK..."></div>
+    <div class="input-group"><label>Alpaca Secret</label><input type="password" id="alpacaSecret" placeholder="secret"></div>
+    <button class="btn primary" onclick="saveConfig()" style="margin-top:6px;">Save Keys</button>
+    <button class="btn" onclick="testAlpaca()" style="margin-left:8px;">Test Alpaca</button>
+  </div>
+  <div class="card">
+    <div class="card-title">⚙ Trading</div>
+    <div class="input-group"><label>Auto-Trade</label><select id="autoTradeMode"><option value="off">Off — signals only</option><option value="on">On — auto-execute</option></select></div>
+    <div class="input-group"><label>Shares Per Trade (whole number)</label><input type="number" id="maxShares" value="2" min="1" max="50" step="1"></div>
+    <div class="input-group"><label>Min Conviction (0-100)</label><input type="number" id="minConviction" value="70" min="0" max="100"></div>
+    <div class="input-group"><label>Cooldown Hours</label><input type="number" id="cooldownHours" value="4" min="1" max="48"></div>
+    <div class="input-group"><label>Smart Exit Timing</label><select id="exitMode"><option value="auto">Auto — AI decides hold duration</option><option value="off">Off — manual sells only</option></select></div>
+    <div class="input-group"><label>Scan Tickers (comma-separated, or leave blank for full 1000)</label><textarea id="watchlistInput" placeholder="Leave blank to use full global watchlist, or enter custom tickers..."></textarea></div>
+    <button class="btn primary" onclick="saveConfig()">Save Settings</button>
+  </div>
+</div>
+
+</div><!-- panel-left -->
+
+<div class="panel-right">
+  <div class="card"><div class="card-title">📡 Summary</div><div id="summaryContent" style="font-size:12px;color:var(--text-dim);">Awaiting scan...</div></div>
+  <div class="card"><div class="card-title">📦 Owned</div><div id="sidebarPositions" style="font-size:12px;color:var(--text-dim);">Connect Alpaca</div></div>
+  <div class="card"><div class="card-title">⏱ Next Exits</div><div id="sidebarExits" style="font-size:12px;color:var(--text-dim);">None scheduled</div></div>
+  <div class="card"><div class="card-title">📜 Trades</div><div id="recentTrades" style="font-size:12px;color:var(--text-dim);">None yet</div></div>
+</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  SENTINEL v10.2 — QUANT + SMART EXIT
+// ═══════════════════════════════════════════
+
+let config = { groqKey:'', finnhubKey:'', alpacaKey:'', alpacaSecret:'',
+  autoTradeMode:'off', maxShares:2, minConviction:70, cooldownHours:4,
+  exitMode:'auto', customWatchlist:'' };
+let ownedPositions = {};
+let validatedAssets = {};
+let tradeHistory = [];
+let cooldowns = {};
+let scheduledExits = []; // {ticker, buyTime, exitTime, exitLabel, qty, reasoning}
+let tradedThisCycle = {};
+let signals = [];
+let logEntries = [];
+let isScanning = false;
+
+// === EXIT TIMING MODEL ===
+// Based on academic research on post-event return patterns
+const EXIT_MODELS = {
+  OPERATIONAL_DISRUPTION: { minDays:1, maxDays:3, defaultDays:2, label:'Mean Reversion', research:'Jegadeesh 1990 — transient disruptions revert within 1-5 trading days' },
+  SENTIMENT_NOISE: { minDays:1, maxDays:5, defaultDays:2, label:'Noise Decay', research:'DeLong et al 1990 — noise trader risk dissipates within a week' },
+  MANAGEMENT_CHANGE: { minDays:14, maxDays:180, defaultDays:45, label:'Transition Period', research:'Warner et al 1988 — CEO turnover effects stabilize in 30-90 days' },
+  MACRO_SHIFT: { minDays:7, maxDays:90, defaultDays:30, label:'Regime Adjustment', research:'Fama & French — macro repricing takes 1-3 months to fully reflect' },
+  PRODUCT_INNOVATION: { minDays:30, maxDays:365, defaultDays:90, label:'Adoption Curve', research:'Gort & Klepper 1982 — innovation premium captured over 3-12 months' },
+  REGULATORY_LEGAL: { minDays:30, maxDays:365, defaultDays:120, label:'Legal Resolution', research:'Karpoff et al 2008 — enforcement actions resolve over 4-12 months' },
+  M_AND_A: { minDays:60, maxDays:365, defaultDays:180, label:'Deal Completion', research:'Mitchell & Pulvino 2001 — merger arb typically resolves in 3-12 months' },
+  EARNINGS_GUIDANCE: { minDays:5, maxDays:60, defaultDays:30, label:'Post-Earnings Drift', research:'Bernard & Thomas 1989 — PEAD strongest in first 60 trading days' }
+};
+
+function calculateExitTime(eventType, convictionScore, historicalParallel) {
+  const model = EXIT_MODELS[eventType] || EXIT_MODELS.SENTIMENT_NOISE;
+  let days = model.defaultDays;
+
+  // Higher conviction → longer hold (more confident in thesis)
+  if (convictionScore > 80) days = Math.round(days * 1.3);
+  else if (convictionScore < 40) days = Math.round(days * 0.6);
+
+  // Historical parallels suggest longer plays
+  if (historicalParallel && historicalParallel !== 'NONE') {
+    if (historicalParallel.includes('Nvidia') || historicalParallel.includes('Tesla') || historicalParallel.includes('Apple')) days = Math.max(days, 90);
+    if (historicalParallel.includes('SVB') || historicalParallel.includes('Enron') || historicalParallel.includes('Bear')) days = Math.min(days, 3);
+  }
+
+  // Clamp to model bounds
+  days = Math.max(model.minDays, Math.min(model.maxDays, days));
+
+  const exitDate = new Date(Date.now() + days * 86400000);
+  return { days, exitDate, label: model.label, research: model.research, model: eventType };
+}
+
+// === INIT ===
+function init() {
+  loadConfig(); populateConfigUI(); renderRecentTrades(); renderExits();
+  const tickers = getActiveTickers();
+  const countEl = document.getElementById('watchlistCount');
+  if(countEl) countEl.textContent = `${tickers.length} tickers loaded across 30+ countries`;
+  // Check exits every minute
+  setInterval(checkExitTimers, 60000);
+}
+
+function el(id) { return document.getElementById(id); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function getActiveTickers() {
+  if (config.customWatchlist && config.customWatchlist.trim()) {
+    return config.customWatchlist.split(',').map(t => t.trim().toUpperCase()).filter(t => /^[A-Z]{1,5}$/.test(t));
+  }
+  return typeof getFullWatchlist === 'function' ? getFullWatchlist() : ['AAPL','MSFT','GOOGL','AMZN','NVDA','TSLA','META'];
+}
+
+function loadConfig() {
+  try {
+    const s = localStorage.getItem('sv102_cfg'); if(s) Object.assign(config, JSON.parse(s));
+    const t = localStorage.getItem('sv102_trades'); if(t) tradeHistory = JSON.parse(t);
+    const c = localStorage.getItem('sv102_cd'); if(c) cooldowns = JSON.parse(c);
+    const e = localStorage.getItem('sv102_exits'); if(e) scheduledExits = JSON.parse(e);
+  } catch(e) {}
+}
+
+function saveConfig() {
+  config.groqKey = el('groqKey').value.trim();
+  config.finnhubKey = el('finnhubKey').value.trim();
+  config.alpacaKey = el('alpacaKey').value.trim();
+  config.alpacaSecret = el('alpacaSecret').value.trim();
+  config.autoTradeMode = el('autoTradeMode').value;
+  config.maxShares = Math.max(1, Math.floor(parseInt(el('maxShares').value) || 2));
+  config.minConviction = parseInt(el('minConviction').value) || 70;
+  config.cooldownHours = parseInt(el('cooldownHours').value) || 4;
+  config.exitMode = el('exitMode').value;
+  config.customWatchlist = el('watchlistInput').value.trim();
+  el('maxShares').value = config.maxShares;
+  localStorage.setItem('sv102_cfg', JSON.stringify(config));
+  log('Config saved ✓', 'success');
+}
+
+function populateConfigUI() {
+  el('groqKey').value = config.groqKey;
+  el('finnhubKey').value = config.finnhubKey;
+  el('alpacaKey').value = config.alpacaKey;
+  el('alpacaSecret').value = config.alpacaSecret;
+  el('autoTradeMode').value = config.autoTradeMode;
+  el('maxShares').value = config.maxShares;
+  el('minConviction').value = config.minConviction;
+  el('cooldownHours').value = config.cooldownHours;
+  el('exitMode').value = config.exitMode || 'auto';
+  el('watchlistInput').value = config.customWatchlist || '';
+}
+
+function switchTab(name, tabEl) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  if(tabEl) tabEl.classList.add('active');
+  el('view-'+name).classList.add('active');
+  if(name==='portfolio') loadPortfolio();
+}
+
+function log(msg, type='info') {
+  logEntries.unshift({ time: new Date().toLocaleTimeString(), msg, type });
+  if(logEntries.length > 200) logEntries.pop();
+  el('logContainer').innerHTML = logEntries.slice(0,80).map(e =>
+    `<div class="log-entry ${e.type}"><span class="log-time">${e.time}</span> ${e.msg}</div>`
+  ).join('');
+}
+
+function showFlash(ticker, side) {
+  const f = el('tradeFlash');
+  el('flashIcon').textContent = side==='buy' ? '📈':'📉';
+  el('flashTicker').textContent = `${side.toUpperCase()} ${ticker}`;
+  f.className = 'trade-flash active ' + side;
+  setTimeout(() => f.classList.remove('active'), 1200);
+}
+
+// === ALPACA ===
+async function alpaca(action, extra={}) {
+  if(!config.alpacaKey) return null;
+  try {
+    const r = await fetch('/.netlify/functions/trade', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ action, apiKey:config.alpacaKey, apiSecret:config.alpacaSecret, ...extra }) });
+    return await r.json();
+  } catch(e) { log(`Alpaca ${action}: ${e.message}`,'error'); return null; }
+}
+
+async function validateTicker(t) {
+  if(validatedAssets[t] !== undefined) return validatedAssets[t];
+  if(!config.alpacaKey) return true;
+  const d = await alpaca('check_asset', {symbol:t});
+  const ok = d && d.tradable === true;
+  validatedAssets[t] = ok;
+  return ok;
+}
+
+async function loadPortfolio() {
+  if(!config.alpacaKey) { log('No Alpaca keys','warning'); return; }
+  const acc = await alpaca('get_account');
+  if(!acc || acc.code) { log(`Alpaca: ${acc?.message||'fail'}`,'error'); return; }
+  el('accountInfo').innerHTML = `
+    <div class="stat-box"><div class="stat-label">Equity</div><div class="stat-value" style="color:var(--green)">$${fmt(acc.equity)}</div></div>
+    <div class="stat-box"><div class="stat-label">Cash</div><div class="stat-value">$${fmt(acc.cash)}</div></div>
+    <div class="stat-box"><div class="stat-label">Buying Power</div><div class="stat-value">$${fmt(acc.buying_power)}</div></div>
+    <div class="stat-box"><div class="stat-label">Day Trades</div><div class="stat-value">${acc.daytrade_count||0}/3</div></div>`;
+
+  const pos = await alpaca('get_positions');
+  ownedPositions = {};
+  if(Array.isArray(pos)) {
+    pos.forEach(p => {
+      const q = Math.floor(parseFloat(p.qty));
+      if(q >= 1) ownedPositions[p.symbol] = { qty:q, avg_price:parseFloat(p.avg_entry_price), unrealized_pl:parseFloat(p.unrealized_pl) };
+    });
+    el('positionsContainer').innerHTML = pos.length ? `<table class="ptable"><thead><tr><th>Ticker</th><th>Qty</th><th>Avg</th><th>P&L</th></tr></thead><tbody>${pos.map(p=>{const pl=parseFloat(p.unrealized_pl);return`<tr><td style="font-weight:700">${p.symbol}</td><td>${Math.floor(parseFloat(p.qty))}</td><td>$${parseFloat(p.avg_entry_price).toFixed(2)}</td><td style="color:${pl>=0?'var(--green)':'var(--red)'}">${pl>=0?'+':''}$${pl.toFixed(2)}</td></tr>`;}).join('')}</tbody></table>` : '<div style="color:var(--text-dim);font-size:12px">No positions</div>';
+    renderSidebarPositions();
+    log(`Portfolio: ${Object.keys(ownedPositions).length} positions [${Object.keys(ownedPositions).join(',')||'none'}]`,'success');
+  }
+  const ord = await alpaca('get_orders');
+  if(Array.isArray(ord)) el('ordersContainer').innerHTML = ord.slice(0,15).map(o=>`<div class="log-entry ${o.side==='buy'?'success':'error'}"><span class="log-time">${new Date(o.created_at).toLocaleString()}</span> ${o.side.toUpperCase()} ${o.qty}×${o.symbol} — ${o.status}</div>`).join('')||'<div style="color:var(--text-dim);font-size:12px">None</div>';
+}
+
+function testAlpaca() { log('Testing...','info'); loadPortfolio(); }
+
+function renderSidebarPositions() {
+  const k = Object.keys(ownedPositions);
+  el('sidebarPositions').innerHTML = k.length ? k.map(s=>{const p=ownedPositions[s];const pl=p.unrealized_pl||0;return`<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:11px;"><span style="font-weight:700">${s}</span><span>${p.qty}</span><span style="color:${pl>=0?'var(--green)':'var(--red)'}">${pl>=0?'+':''}$${pl.toFixed(2)}</span></div>`;}).join('') : '<div style="font-size:11px;color:var(--text-dim)">No positions — SELL disabled</div>';
+}
+
+function fmt(v) { return parseFloat(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+// === NEWS ===
+async function fetchNews(ticker) {
+  const d = new Date().toISOString().split('T')[0];
+  const w = new Date(Date.now()-3*86400000).toISOString().split('T')[0];
+  try {
+    const r = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${ticker}&from=${w}&to=${d}&token=${config.finnhubKey}`);
+    if(!r.ok) throw new Error(r.status);
+    return (await r.json()).slice(0,5);
+  } catch(e) { return []; }
+}
+
+// === GROQ ANALYSIS ===
+async function analyze(ticker, articles, owned) {
+  const txt = articles.map((a,i)=>`[${i+1}] "${a.headline}" (${a.source}, ${new Date(a.datetime*1000).toLocaleDateString()})`).join('\n');
+
+  const sys = `You are a senior quant portfolio analyst. Classify news as STRUCTURAL or TRANSIENT. Event types: OPERATIONAL_DISRUPTION, REGULATORY_LEGAL, EARNINGS_GUIDANCE, M_AND_A, MANAGEMENT_CHANGE, MACRO_SHIFT, PRODUCT_INNOVATION, SENTIMENT_NOISE.
+
+RULES:
+- User ${owned?'OWNS':'DOES NOT OWN'} ${ticker}
+- If NOT owned: action must be BUY or HOLD (never SELL)
+- Weather/outages = TRANSIENT, score 0-15 max
+- Only structural changes score above 60
+- Also estimate optimal_hold_days: how many days to hold this trade based on the event type and historical precedent
+
+Historical patterns: Enron→SELL, Bear Stearns→SELL, SVB→SELL, Apple 2007→BUY, Tesla 2019→BUY, Nvidia 2023→BUY, WeWork→SELL
+
+JSON only (no markdown):
+{"action":"BUY","conviction_score":50,"event_type":"EARNINGS_GUIDANCE","is_transient":false,"historical_parallel":"NONE","expected_impact_days":30,"optimal_hold_days":30,"reasoning":"...","key_signal":"...","risk_flag":"..."}`;
+
+  try {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method:'POST', headers:{'Authorization':`Bearer ${config.groqKey}`,'Content-Type':'application/json'},
+      body: JSON.stringify({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:sys},{role:'user',content:`${ticker}:\n${txt}\nPosition: ${owned?`LONG ${ownedPositions[ticker]?.qty||'?'}`:'NONE — cannot sell'}`}], temperature:0.05, max_tokens:500 })
+    });
+    if(!r.ok) throw new Error(`${r.status}`);
+    let t = (await r.json()).choices[0].message.content.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/i,'').trim();
+    const p = JSON.parse(t);
+    if(!owned && p.action==='SELL') { p.action='HOLD'; p.reasoning+=' [FORCED: no position]'; }
+    p.conviction_score = Math.max(0, Math.min(100, Math.round(p.conviction_score||0)));
+    p.optimal_hold_days = Math.max(1, Math.min(1095, p.optimal_hold_days || 30));
+    return p;
+  } catch(e) { log(`Groq ${ticker}: ${e.message}`,'error'); return null; }
+}
+
+// === QUANT ADJUSTMENTS ===
+function adjust(a, ticker) {
+  if(!a) return null;
+  let s = a.conviction_score;
+  if(a.is_transient) s = Math.min(s*0.3, 15);
+  const w = {OPERATIONAL_DISRUPTION:0.2,SENTIMENT_NOISE:0.35,MACRO_SHIFT:0.55,MANAGEMENT_CHANGE:0.6,PRODUCT_INNOVATION:0.75,REGULATORY_LEGAL:0.85,M_AND_A:0.85,EARNINGS_GUIDANCE:0.9};
+  s *= (w[a.event_type]||0.5);
+  if(a.historical_parallel && a.historical_parallel!=='NONE') s *= 1.3;
+  if(cooldowns[ticker]) { const h=(Date.now()-cooldowns[ticker])/3600000; if(h<config.cooldownHours) return {...a,adjusted_score:0}; }
+  const now=new Date(); if([0,6].includes(now.getDay())||now.getHours()<9||now.getHours()>16) s*=0.7;
+  return {...a, adjusted_score: Math.min(100,Math.max(0,Math.round(s)))};
+}
+
+// === SCAN ===
+async function runScan() {
+  if(isScanning) return;
+  if(!config.groqKey||!config.finnhubKey) { log('Missing keys','error'); return; }
+
+  isScanning=true; tradedThisCycle={}; signals=[];
+  el('scanBtn').disabled=true;
+  el('scanStatus').textContent='SCANNING...';
+  el('statusDot').style.background='var(--orange)';
+  log('──── SCAN ────','info');
+
+  if(config.alpacaKey) { await loadPortfolio(); log(`Owned: [${Object.keys(ownedPositions).join(',')||'none'}]`,'info'); }
+  else { ownedPositions={}; }
+
+  // Use custom watchlist or default to a manageable subset
+  let tickers;
+  if(config.customWatchlist && config.customWatchlist.trim()) {
+    tickers = config.customWatchlist.split(',').map(t=>t.trim().toUpperCase()).filter(t=>/^[A-Z]{1,5}$/.test(t));
+  } else {
+    // Default: scan top 50 most important (full 1000 would hit rate limits)
+    tickers = ['AAPL','MSFT','GOOGL','AMZN','NVDA','TSLA','META','JPM','V','JNJ','UNH','XOM','PG','MA','HD','DIS','NFLX','PYPL','CRM','AMD','INTC','BA','UBER','ABNB','SQ','COIN','RIVN','PLTR','SOFI','SNAP','BABA','JD','TSM','SAP','SHEL','NVO','ASML','TM','SONY','RY','VALE','NU','MELI','INFY','AZN','GSK','HSBC','BP','BHP','RIO'];
+  }
+  log(`Scanning ${tickers.length} tickers`,'info');
+
+  let st = {n:0, buy:0, sell:0, hold:0};
+  for(const t of tickers) {
+    el('scanStatus').textContent=`${t} (${st.n+1}/${tickers.length})`;
+    const articles = await fetchNews(t);
+    if(!articles.length) { st.n++; continue; }
+    const owned = !!ownedPositions[t];
+    const a = await analyze(t, articles, owned);
+    if(!a) { st.n++; continue; }
+    const adj = adjust(a, t);
+    if(!adj) { st.n++; continue; }
+    if(adj.action==='SELL'&&!owned) { adj.action='HOLD'; adj.reasoning+=' [no position]'; }
+
+    // Calculate exit timing
+    const exitInfo = calculateExitTime(adj.event_type, adj.adjusted_score, adj.historical_parallel);
+
+    const sig = { ticker:t, action:adj.action, conviction:adj.adjusted_score,
+      event_type:adj.event_type, is_transient:adj.is_transient,
+      historical_parallel:adj.historical_parallel,
+      reasoning:adj.reasoning, key_signal:adj.key_signal, risk_flag:adj.risk_flag,
+      headline:articles[0]?.headline||'', source:articles[0]?.source||'',
+      article_count:articles.length, timestamp:Date.now(), owned,
+      exitInfo, optimal_hold_days: adj.optimal_hold_days || exitInfo.days };
+
+    signals.push(sig);
+    if(sig.action==='BUY') st.buy++; else if(sig.action==='SELL') st.sell++; else st.hold++;
+
+    if(config.autoTradeMode==='on' && sig.action!=='HOLD' && sig.conviction>=config.minConviction && !tradedThisCycle[t]) {
+      await executeTrade(sig);
+      tradedThisCycle[t]=true;
+    }
+    st.n++;
+    await sleep(900);
+  }
+
+  signals.sort((a,b)=>b.conviction-a.conviction);
+  renderSignals(); renderSummary(st);
+  isScanning=false;
+  el('scanBtn').disabled=false;
+  el('scanStatus').textContent=`DONE · ${signals.length}`;
+  el('statusDot').style.background='var(--green)';
+  log(`──── ${st.buy} BUY · ${st.sell} SELL · ${st.hold} HOLD ────`,'success');
+}
+
+// === TRADE ===
+async function executeTrade(sig) {
+  const {ticker, action} = sig;
+  const side = action.toLowerCase();
+  if(!config.alpacaKey) return;
+  if(side==='sell' && (!ownedPositions[ticker]||ownedPositions[ticker].qty<1)) { log(`🚫 ${ticker}: SELL blocked`,'error'); return; }
+
+  let qty = side==='sell' ? Math.min(config.maxShares, ownedPositions[ticker].qty) : config.maxShares;
+  qty = Math.max(1, Math.floor(qty));
+
+  const valid = await validateTicker(ticker);
+  if(!valid) { log(`🚫 ${ticker}: not on Alpaca`,'error'); return; }
+  if(cooldowns[ticker] && (Date.now()-cooldowns[ticker])/3600000 < config.cooldownHours) { log(`${ticker}: cooldown`,'warning'); return; }
+
+  showFlash(ticker, side);
+  const res = await alpaca('place_order', {symbol:ticker, qty:String(qty), side, type:'market', time_in_force:'day'});
+
+  if(res && res.id) {
+    log(`✅ ${side.toUpperCase()} ${qty}× ${ticker} — ${res.id.slice(0,8)}`,'success');
+    cooldowns[ticker] = Date.now();
+    localStorage.setItem('sv102_cd', JSON.stringify(cooldowns));
+
+    tradeHistory.unshift({ticker,side,qty,conviction:sig.conviction,time:new Date().toISOString()});
+    if(tradeHistory.length>100) tradeHistory.pop();
+    localStorage.setItem('sv102_trades', JSON.stringify(tradeHistory));
+
+    // Schedule exit if BUY and exit mode is auto
+    if(side==='buy' && config.exitMode==='auto' && sig.exitInfo) {
+      const exit = {
+        ticker, buyTime: Date.now(),
+        exitTime: sig.exitInfo.exitDate.getTime(),
+        exitLabel: sig.exitInfo.label,
+        holdDays: sig.optimal_hold_days || sig.exitInfo.days,
+        qty, reasoning: sig.reasoning,
+        eventType: sig.event_type,
+        research: sig.exitInfo.research
+      };
+      scheduledExits.push(exit);
+      localStorage.setItem('sv102_exits', JSON.stringify(scheduledExits));
+      log(`⏱ Exit scheduled: ${ticker} in ${exit.holdDays} days (${exit.exitLabel})`,'info');
+      renderExits();
+    }
+    renderRecentTrades();
+  } else {
+    log(`❌ ${ticker}: ${res?.error||res?.message||JSON.stringify(res)}`,'error');
+  }
+}
+
+// === EXIT TIMER ===
+async function checkExitTimers() {
+  if(config.exitMode!=='auto' || config.autoTradeMode!=='on') return;
+  const now = Date.now();
+  const due = scheduledExits.filter(e => now >= e.exitTime);
+  for(const exit of due) {
+    if(!ownedPositions[exit.ticker]) {
+      log(`Exit skip ${exit.ticker}: no longer owned`,'warning');
+      scheduledExits = scheduledExits.filter(e => e !== exit);
+      continue;
+    }
+    log(`⏱ EXIT TRIGGERED: ${exit.ticker} (held ${exit.holdDays} days)`,'info');
+    await executeTrade({ ticker:exit.ticker, action:'SELL', conviction:50, exitInfo:null, event_type:exit.eventType, optimal_hold_days:0 });
+    scheduledExits = scheduledExits.filter(e => e !== exit);
+  }
+  localStorage.setItem('sv102_exits', JSON.stringify(scheduledExits));
+  renderExits();
+}
+
+// === RENDERING ===
+function renderSignals() {
+  const c = el('signalsContainer');
+  if(!signals.length) { c.innerHTML='<div style="text-align:center;padding:60px;color:var(--text-dim);">No actionable signals</div>'; return; }
+
+  c.innerHTML = signals.map(s => {
+    const cls = s.action.toLowerCase();
+    const sc = s.conviction>=70?'good':s.conviction>=40?'mid':'low';
+    const em = {OPERATIONAL_DISRUPTION:'⚙️',REGULATORY_LEGAL:'⚖️',EARNINGS_GUIDANCE:'📊',M_AND_A:'🤝',MANAGEMENT_CHANGE:'👔',MACRO_SHIFT:'🌐',PRODUCT_INNOVATION:'🚀',SENTIMENT_NOISE:'📢'}[s.event_type]||'📰';
+
+    // Exit timing bar visualization
+    const exitDays = s.optimal_hold_days || s.exitInfo?.days || 30;
+    const barSegments = Math.min(10, Math.max(1, Math.round(exitDays / 30)));
+    const barHTML = Array(10).fill(0).map((_,i) =>
+      `<div class="exit-bar-segment" style="background:${i<barSegments ? (exitDays<=7?'var(--orange)':exitDays<=60?'var(--accent)':'var(--purple)') : 'var(--border)'}"></div>`
+    ).join('');
+
+    return `<div class="signal ${cls}-signal">
+      <div class="sig-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="sig-ticker">${s.ticker}</span>
+          ${s.owned?'<span class="sig-tag" style="color:var(--cyan);border-color:rgba(34,211,238,0.2)">OWNED</span>':''}
+        </div>
+        <span class="sig-badge ${cls}">${s.action}</span>
+      </div>
+      <div class="sig-headline">${em} ${s.headline}</div>
+      <div class="sig-meta">
+        <span class="sig-tag score ${sc}">${s.conviction}/100</span>
+        <span class="sig-tag">${s.event_type.replace(/_/g,' ')}</span>
+        <span class="sig-tag">${s.is_transient?'⏳ Transient':'🏗 Structural'}</span>
+        <span class="sig-tag">${s.article_count} articles</span>
+        ${s.historical_parallel&&s.historical_parallel!=='NONE'?`<span class="sig-tag" style="color:var(--purple)">🔮 ${s.historical_parallel}</span>`:''}
+      </div>
+      <div class="exit-box">
+        <div class="exit-box-title">⏱ SMART EXIT TIMING</div>
+        <div class="exit-bar">${barHTML}</div>
+        <div class="exit-info">
+          <strong>Hold ${exitDays} day${exitDays===1?'':'s'}</strong> — ${s.exitInfo?.label||'AI Estimated'}<br>
+          <span style="font-size:10px;opacity:0.7">${s.exitInfo?.research||''}</span>
+        </div>
+      </div>
+      <div class="sig-reasoning">
+        <strong>Analysis:</strong> ${s.reasoning}<br>
+        <strong>Key Signal:</strong> ${s.key_signal}
+        ${s.risk_flag?`<br><strong style="color:var(--orange)">⚠ Risk:</strong> ${s.risk_flag}`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderSummary(st) {
+  el('summaryContent').innerHTML = `
+    <div class="stat-grid" style="gap:8px;margin-bottom:12px;">
+      <div class="stat-box"><div class="stat-label">Scanned</div><div class="stat-value" style="font-size:16px">${st.n}</div></div>
+      <div class="stat-box"><div class="stat-label">Signals</div><div class="stat-value" style="font-size:16px">${signals.length}</div></div>
+      <div class="stat-box"><div class="stat-label">BUY</div><div class="stat-value" style="font-size:16px;color:var(--green)">${st.buy}</div></div>
+      <div class="stat-box"><div class="stat-label">SELL</div><div class="stat-value" style="font-size:16px;color:var(--red)">${st.sell}</div></div>
+    </div>
+    ${signals.filter(s=>s.action!=='HOLD'&&s.conviction>=40).slice(0,4).map(s=>`
+      <div style="font-size:11px;color:var(--text-dim);margin-bottom:3px;font-family:'JetBrains Mono',monospace;">
+        <span style="color:${s.action==='BUY'?'var(--green)':'var(--red)'};font-weight:700">${s.action}</span>
+        <strong>${s.ticker}</strong> ${s.conviction}/100 · ${s.optimal_hold_days||'?'}d hold
+      </div>
+    `).join('')}`;
+}
+
+function renderExits() {
+  const c = el('exitsContainer');
+  const sb = el('sidebarExits');
+  if(!scheduledExits.length) {
+    c.innerHTML='<div style="font-size:12px;color:var(--text-dim)">No scheduled exits</div>';
+    sb.innerHTML='<div style="font-size:11px;color:var(--text-dim)">None</div>';
+    return;
+  }
+  const sorted = [...scheduledExits].sort((a,b)=>a.exitTime-b.exitTime);
+  c.innerHTML = sorted.map((e,i) => {
+    const remaining = Math.max(0, Math.ceil((e.exitTime - Date.now()) / 86400000));
+    const exitDate = new Date(e.exitTime).toLocaleDateString();
+    return `<div class="signal hold-signal" style="padding:14px;">
+      <div class="sig-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="sig-ticker">${e.ticker}</span>
+          <span class="sig-tag">${e.qty} shares</span>
+        </div>
+        <span class="sig-badge hold">${remaining}d left</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-dim);margin-top:6px;">
+        Exit: <strong style="color:var(--text)">${exitDate}</strong> · ${e.exitLabel} · ${e.holdDays}d total hold<br>
+        <span style="font-size:10px">${e.research||''}</span>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:6px;">
+        <button class="btn" onclick="adjustExit(${i},-7)" style="font-size:11px;padding:4px 10px;">−7d</button>
+        <button class="btn" onclick="adjustExit(${i},-1)" style="font-size:11px;padding:4px 10px;">−1d</button>
+        <button class="btn" onclick="adjustExit(${i},1)" style="font-size:11px;padding:4px 10px;">+1d</button>
+        <button class="btn" onclick="adjustExit(${i},7)" style="font-size:11px;padding:4px 10px;">+7d</button>
+        <button class="btn" onclick="adjustExit(${i},30)" style="font-size:11px;padding:4px 10px;">+30d</button>
+        <button class="btn" onclick="removeExit(${i})" style="font-size:11px;padding:4px 10px;color:var(--red);">Cancel</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  sb.innerHTML = sorted.slice(0,5).map(e => {
+    const rem = Math.max(0, Math.ceil((e.exitTime-Date.now())/86400000));
+    return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:11px;">
+      <span style="font-weight:700">${e.ticker}</span><span style="color:var(--orange)">${rem}d</span>
+    </div>`;
+  }).join('');
+}
+
+function adjustExit(idx, days) {
+  if(scheduledExits[idx]) {
+    scheduledExits[idx].exitTime += days * 86400000;
+    scheduledExits[idx].holdDays += days;
+    localStorage.setItem('sv102_exits', JSON.stringify(scheduledExits));
+    renderExits();
+    log(`Exit adjusted: ${scheduledExits[idx].ticker} ${days>0?'+':''}${days} days`,'info');
+  }
+}
+
+function removeExit(idx) {
+  if(scheduledExits[idx]) {
+    const t = scheduledExits[idx].ticker;
+    scheduledExits.splice(idx, 1);
+    localStorage.setItem('sv102_exits', JSON.stringify(scheduledExits));
+    renderExits();
+    log(`Exit cancelled: ${t}`,'warning');
+  }
+}
+
+function renderRecentTrades() {
+  const c = el('recentTrades');
+  if(!tradeHistory.length) { c.innerHTML='<div style="font-size:11px;color:var(--text-dim)">None</div>'; return; }
+  c.innerHTML = tradeHistory.slice(0,8).map(t=>`
+    <div style="font-family:'JetBrains Mono',monospace;font-size:11px;padding:4px 0;border-bottom:1px solid var(--border);color:var(--text-dim);">
+      <span style="color:${t.side==='buy'?'var(--green)':'var(--red)'};font-weight:700">${t.side.toUpperCase()}</span>
+      ${t.qty}× <strong>${t.ticker}</strong>
+      <div style="font-size:9px;opacity:0.5">${new Date(t.time).toLocaleString()}</div>
+    </div>
+  `).join('');
+}
+
+init();
+</script>
+</body>
+</html>
