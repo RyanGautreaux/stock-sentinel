@@ -9,6 +9,7 @@ authors:
 version: 1.0.0
 date-released: 2026-12-07
 license: MIT
+doi: 10.5281/zenodo.24957627
 url: "https://sentinelstarlit.netlify.app/"
 repository-code: "https://github.com/RyanGautreaux/stock-sentinel"
 abstract: "Scores the sentiment of recent financial news about publicly traded companies. Stories come from the Finnhub API and are labeled by a Groq-hosted language model; an optional module places paper trades."

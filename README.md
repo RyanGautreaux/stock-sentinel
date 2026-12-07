@@ -1,5 +1,7 @@
 # Stock Sentinel
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24957627.svg)](https://doi.org/10.5281/zenodo.24957627)
+
 News sentiment scoring for publicly traded companies, with optional automated paper trading.
 
 **Live app:** https://sentinelstarlit.netlify.app/
@@ -30,3 +32,7 @@ Built for research and education. It is not financial advice.
 ## License
 
 MIT. See `LICENSE`.
+
+## Citation
+
+Gautreaux, R. J. (2026). *Stock Sentinel: News sentiment scoring for publicly traded companies* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24957627
