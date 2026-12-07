@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Stock Sentinel: News sentiment scoring for publicly traded companies"
+type: software
+authors:
+  - family-names: Gautreaux
+    given-names: Ryan J.
+    orcid: "https://orcid.org/0000-0002-2804-4668"
+version: 1.0.0
+date-released: 2026-12-07
+license: MIT
+url: "https://sentinelstarlit.netlify.app/"
+repository-code: "https://github.com/RyanGautreaux/stock-sentinel"
+abstract: "Scores the sentiment of recent financial news about publicly traded companies. Stories come from the Finnhub API and are labeled by a Groq-hosted language model; an optional module places paper trades."
+keywords:
+  - sentiment analysis
+  - financial news
+  - natural language processing
+  - JavaScript
